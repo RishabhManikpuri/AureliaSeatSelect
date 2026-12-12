@@ -1,5 +1,7 @@
 # Aurelia — 3D seat selection
 
+[![CI](https://github.com/RishabhManikpuri/AureliaSeatSelect/actions/workflows/ci.yml/badge.svg)](https://github.com/RishabhManikpuri/AureliaSeatSelect/actions/workflows/ci.yml)
+
 An immersive airline seat picker built with Jetpack Compose. Instead of a flat seat grid, the camera
 flies through the aircraft: the fuselage turns into an x-ray of its cabins, a tap lifts a cabin, a
 second tap dives into it, and you land at the window of your recommended seat, with the view you'll
