@@ -14,6 +14,20 @@ actually see.
   <img src="docs/screenshots/04-first-suite.png" width="200" alt="First Suite upgrade, held"/>
 </p>
 
+## Demo
+
+The full journey in about a minute, recorded on a Redmi phone running Android 15:
+
+1. Route overview
+2. Cabin x-ray, lifting each cabin
+3. Dive into Business seat 4A
+4. Browsing 4A, 5A and 3A
+5. The First Suite and The Residence, with a hold
+6. A dive into Economy
+7. Flying back out
+
+https://github.com/user-attachments/assets/def3c6ad-0e15-412b-a884-ef2e1c56ed96
+
 ## Download
 
 Get the signed APK from the [latest release](https://github.com/RishabhManikpuri/AureliaSeatSelect/releases/latest). It needs Android 8.0 (API 26) or newer. To install it, allow installs from your browser or file manager when Android asks.
