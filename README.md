@@ -115,7 +115,7 @@ flowchart LR
 | DI | Hilt 2.61 with KSP 2.3.15, `androidx.hilt` 1.4.0 |
 | Async | Kotlin Coroutines and Flow 1.10.2 |
 | Lifecycle | AndroidX Lifecycle 2.10, `SavedStateHandle` |
-| Build | AGP 9.1.1, Gradle 9.9.4, version catalog, configuration cache |
+| Build | AGP 9.5.3, Gradle 9.9.4, version catalog, configuration cache |
 | SDK | min 26, target and compile 37 |
 
 ## Getting started
