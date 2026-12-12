@@ -12,6 +12,10 @@ actually see.
   <img src="docs/screenshots/04-first-suite.png" width="200" alt="First Suite upgrade, held"/>
 </p>
 
+## Download
+
+Get the signed APK from the [latest release](https://github.com/RishabhManikpuri/AureliaSeatSelect/releases/latest). It needs Android 8.0 (API 26) or newer. To install it, allow installs from your browser or file manager when Android asks.
+
 ## Features
 
 - **One continuous camera.** Every screen is a camera position over the same scene, so moving between them is animated, not a page change:
@@ -132,6 +136,16 @@ Run all unit tests:
 
 ```bash
 ./gradlew test
+```
+
+### Release builds
+
+Release builds are shrunk with R8 and signed with a keystore read from `keystore.properties`. That file is git-ignored; copy [`keystore.properties.example`](keystore.properties.example) and fill it in. Without it, `assembleRelease` produces an unsigned APK.
+
+Build the signed release APK:
+
+```bash
+./gradlew :app:assembleRelease
 ```
 
 ## Tests

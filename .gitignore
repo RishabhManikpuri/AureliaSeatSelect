@@ -15,3 +15,8 @@ build/
 local.properties
 .kotlin/
 .idea/
+
+# Release signing: never commit
+keystore.properties
+*.jks
+*.keystore
