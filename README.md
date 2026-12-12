@@ -150,6 +150,36 @@ Build the signed release APK:
 ./gradlew :app:assembleRelease
 ```
 
+## Releasing
+
+Releases are published automatically by [`.github/workflows/release.yml`](.github/workflows/release.yml).
+
+1. Bump `versionCode` and `versionName` in [`app/build.gradle.kts`](app/build.gradle.kts), then commit and push.
+2. Tag the commit with the same version and push the tag:
+
+   ```bash
+   git tag -a v1.0.2 -m "Aurelia v1.0.2" && git push origin v1.0.2
+   ```
+
+The workflow then:
+
+1. Checks that the tag matches `versionName`, and stops if it doesn't.
+2. Runs the tests.
+3. Builds the release APK and signs it with the release key.
+4. Verifies the signature.
+5. Publishes a GitHub Release with the APK, its `.sha256` file, and notes listing the changes since the previous tag.
+
+If a release for the tag already exists, for example one you wrote by hand, only its APK is replaced. Running the workflow by hand from the Actions tab is a dry run: it builds a signed APK as a workflow artifact and publishes nothing.
+
+Signing uses four repository secrets:
+
+| Secret | Value |
+|---|---|
+| `SIGNING_KEYSTORE_BASE64` | The keystore file, base64-encoded (`base64 -i release.jks`) |
+| `SIGNING_KEY_ALIAS` | The key alias |
+| `SIGNING_STORE_PASSWORD` | The keystore password |
+| `SIGNING_KEY_PASSWORD` | The key password |
+
 ## Tests
 
 | Module | What's covered |
