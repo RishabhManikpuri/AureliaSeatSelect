@@ -84,8 +84,14 @@ jobs:
             echo "::error::No signed APK was produced (only an unsigned one?)"
             exit 1
           fi
+          set -o pipefail
           buildtools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$buildtools/apksigner" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          echo "apksigner from $buildtools"
+          "$buildtools/apksigner" verify --verbose --print-certs "$apk" 2>&1 | tee "$RUNNER_TEMP/apksigner.txt"
+          if ! grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/apksigner.txt"; then
+            echo "::error::apksigner did not confirm a v2 signature"
+            exit 1
+          fi
           out="AureliaSeatSelect-v${{ steps.version.outputs.name }}.apk"
           cp "$apk" "$out"
           sha256sum "$out" > "$out.sha256"
