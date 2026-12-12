@@ -29,7 +29,7 @@ dependencies {
 }
 
 // Architecture guard: this layer must stay framework-free. Fails the build on android.* / androidx.*.
-val checkPureKotlin by tasks.registering {
+val checkPureKotlin = tasks.register("checkPureKotlin") {
   val sources = fileTree("src/main/kotlin")
   inputs.files(sources)
   doLast {
