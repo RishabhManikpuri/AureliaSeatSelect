@@ -1,0 +1,133 @@
+name: Release
+
+# Push a tag like v1.2.3 and this workflow builds the signed release APK and publishes it as a
+# GitHub Release. Run it by hand (workflow_dispatch) for a dry run: it builds and signs the APK
+# and uploads it as a workflow artifact, but publishes nothing.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # create the release and upload its assets
+
+jobs:
+  release:
+    name: Build and publish signed APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # full history and tags, for the "changes since" notes
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # The tag must match versionName, so the APK and the release never disagree.
+      - name: Read version
+        id: version
+        run: |
+          name=$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          code=$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "versionName=$name versionCode=$code"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$name" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $name in app/build.gradle.kts"
+            exit 1
+          fi
+
+      # Recreate the git-ignored signing setup from repository secrets, outside the workspace.
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" || -z "$STORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::Signing secrets are missing. See 'Releasing' in README.md."
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/release.jks"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          {
+            echo "storeFile=$keystore"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Unit tests
+        run: ./gradlew test
+
+      - name: Build signed release APK
+        run: ./gradlew :app:assembleRelease
+
+      - name: Verify signature and package
+        id: apk
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          if [[ ! -f "$apk" ]]; then
+            echo "::error::No signed APK was produced (only an unsigned one?)"
+            exit 1
+          fi
+          buildtools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$buildtools/apksigner" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          out="AureliaSeatSelect-v${{ steps.version.outputs.name }}.apk"
+          cp "$apk" "$out"
+          sha256sum "$out" > "$out.sha256"
+          echo "file=$out" >> "$GITHUB_OUTPUT"
+          echo "sha=$(cut -d' ' -f1 "$out.sha256")" >> "$GITHUB_OUTPUT"
+
+      - name: Remove signing files
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/release.jks"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.apk.outputs.file }}
+          path: |
+            ${{ steps.apk.outputs.file }}
+            ${{ steps.apk.outputs.file }}.sha256
+          retention-days: 30
+
+      # If a release for this tag already exists (for example one written by hand), only its
+      # APK is replaced; its title and notes are left alone.
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          APK: ${{ steps.apk.outputs.file }}
+          SHA: ${{ steps.apk.outputs.sha }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
+          else
+            notes="$RUNNER_TEMP/notes.md"
+            {
+              echo "## Install"
+              echo
+              echo "Download \`$APK\` below. It needs Android 8.0 (API 26) or newer, and updates earlier versions in place."
+              echo
+              echo "SHA-256: \`$SHA\`"
+            } > "$notes"
+            args=(--title "Aurelia $TAG" --generate-notes --notes-file "$notes" --verify-tag)
+            previous=$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)
+            [[ -n "$previous" ]] && args+=(--notes-start-tag "$previous")
+            gh release create "$TAG" "$APK" "$APK.sha256" "${args[@]}"
+          fi
